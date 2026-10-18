@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { availableUpdate, base64ToBytes, compareVersions, hexToBytes, parseUpdate } from './updates';
+import { availableUpdate, base64ToBytes, bytesToHex, compareVersions, parseUpdate } from './updates';
 
 const BASE = 'https://brainerd.s3.us-east-1.amazonaws.com/apps/download-all/1.1.0';
 
@@ -58,10 +58,8 @@ describe('availableUpdate', () => {
 });
 
 describe('byte helpers', () => {
-	it('decodes hex and base64', () => {
-		expect([...hexToBytes('00ff10')]).toEqual([0, 255, 16]);
+	it('encodes hex and decodes base64', () => {
+		expect(bytesToHex(new Uint8Array([0, 255, 16]))).toBe('00ff10');
 		expect([...base64ToBytes('AP8Q')]).toEqual([0, 255, 16]);
-		expect(() => hexToBytes('abc')).toThrow();
-		expect(() => hexToBytes('zz')).toThrow();
 	});
 });

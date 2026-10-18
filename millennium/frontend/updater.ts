@@ -6,7 +6,7 @@ import {
 	UPDATE_PUBLIC_KEY,
 	availableUpdate,
 	base64ToBytes,
-	hexToBytes,
+	bytesToHex,
 	type UpdateFile,
 } from '../../shared/updates';
 import { VERSION } from '../../shared/version';
@@ -19,8 +19,9 @@ const listeners = new Set<Listener>();
 
 async function check() {
 	try {
-		const text = await backend.fetch_manifest(UPDATE_MANIFEST_URL);
-		current = text ? availableUpdate(JSON.parse(text), 'millennium', VERSION) : null;
+		const manifest: unknown = await backend.fetch_text(UPDATE_MANIFEST_URL);
+		const raw = typeof manifest === 'string' ? JSON.parse(manifest) : manifest;
+		current = raw ? availableUpdate(raw, 'millennium', VERSION) : null;
 	} catch (err) {
 		console.warn('[download-all] Update check failed', err);
 	}
@@ -40,17 +41,12 @@ export function subscribeUpdate(listener: Listener): () => void {
 
 /** Downloads the new plugin through the Lua backend, verifies its signature, installs it and restarts Steam. */
 export async function installUpdate(update: UpdateFile): Promise<void> {
-	const hex = await backend.stage_update(update.url);
-	if (!hex) throw new Error('download failed');
-	const valid = nacl.sign.detached.verify(
-		hexToBytes(hex),
-		base64ToBytes(update.signature),
-		base64ToBytes(UPDATE_PUBLIC_KEY),
-	);
-	if (!valid) {
-		await backend.discard_update();
+	const encoded: unknown = await backend.fetch_text(update.url);
+	if (typeof encoded !== 'string') throw new Error('download failed');
+	const bytes = base64ToBytes(encoded.trim());
+	if (!nacl.sign.detached.verify(bytes, base64ToBytes(update.signature), base64ToBytes(UPDATE_PUBLIC_KEY))) {
 		throw new Error('signature check failed');
 	}
-	if (!(await backend.apply_update())) throw new Error('install failed');
+	if (!(await backend.install_update(bytesToHex(bytes)))) throw new Error('install failed');
 	SteamClient.User.StartRestart(false);
 }

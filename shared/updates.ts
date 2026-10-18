@@ -39,11 +39,10 @@ export function availableUpdate(raw: unknown, flavor: UpdateFlavor, current: str
 	return update && compareVersions(update.version, current) > 0 ? update : null;
 }
 
-export function hexToBytes(hex: string): Uint8Array {
-	if (hex.length % 2 !== 0 || /[^0-9a-f]/i.test(hex)) throw new Error('invalid hex');
-	const bytes = new Uint8Array(hex.length / 2);
-	for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
-	return bytes;
+export function bytesToHex(bytes: Uint8Array): string {
+	let hex = '';
+	for (const byte of bytes) hex += byte.toString(16).padStart(2, '0');
+	return hex;
 }
 
 export function base64ToBytes(base64: string): Uint8Array {

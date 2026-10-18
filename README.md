@@ -95,7 +95,7 @@ installer/    Windows installer (Tauri): Millennium-style UI, installs/removes e
 
 ### Releasing
 
-Run `pnpm set-version <x.y.z>` (it updates all eight version fields, including `shared/version.ts`, which both Windows builds compare updates against), commit, then push a matching tag (`git tag v1.0.0 && git push origin v1.0.0`). `.github/workflows/release.yml` builds everything on a Windows runner, signs the update files, uploads the installer, the plugin `.star`, the standalone exe and a `latest.json` manifest to `s3://brainerd/apps/download-all/<version>/`, and attaches the installer to a GitHub Release. The download page at [brainerd.dev/apps/download-all](https://brainerd.dev/apps/download-all) reads that manifest, and its button counts downloads through brainerd-api (`/apps/download-all/download`) before redirecting to S3.
+Run `pnpm set-version <x.y.z>` (it updates all eight version fields, including `shared/version.ts`, which both Windows builds compare updates against), commit, then push a matching tag (`git tag v1.0.0 && git push origin v1.0.0`). `.github/workflows/release.yml` builds everything on a Windows runner, signs the update files, uploads the installer, the plugin `.star` (plus a base64 copy for the updater), the standalone exe and a `latest.json` manifest to `s3://brainerd/apps/download-all/<version>/`, and attaches the installer to a GitHub Release. The download page at [brainerd.dev/apps/download-all](https://brainerd.dev/apps/download-all) reads that manifest, and its button counts downloads through brainerd-api (`/apps/download-all/download`) before redirecting to S3.
 
 Repository secrets: `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (the same ones Condensate uses), and `UPDATE_SIGNING_KEY` (the Ed25519 private key, PEM). The workflow refuses to sign with a key that doesn't match `UPDATE_PUBLIC_KEY` in `shared/updates.ts`.
 
@@ -103,7 +103,10 @@ Repository secrets: `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (the same on
 
 Both Windows versions check `latest.json` 30 seconds after starting and every 6 hours. When a newer version is published, an **Update to x.y.z** button appears next to Download All. Nothing installs until it's clicked.
 
-- **Millennium plugin**: the Lua backend downloads the new `.star` (Steam's UI can't fetch from S3 because the bucket sends no CORS headers), the frontend verifies its Ed25519 signature with `tweetnacl`, and only then does the backend move it into place; Steam restarts to load it.
+- **Millennium plugin**: the Lua backend downloads the new build (Steam's UI can't fetch from S3 because the bucket sends no CORS headers), the frontend verifies its Ed25519 signature with `tweetnacl`, and only then does the backend write it into place; Steam restarts to load it. Millennium's Lua bridge has three quirks this works around:
+  - Lua `http` response bodies stop at the first NUL byte, so CI also publishes the plugin base64-encoded (`.star.b64`) and the manifest points at that. The signature still covers the raw `.star` bytes, and the verified bytes go back to Lua as hex.
+  - FFI return values that look like JSON arrive already parsed, so the manifest comes back as an object and the frontend accepts either form.
+  - Calling `logger` inside an FFI call deadlocks the plugin's backend (Millennium v3.6.1), so the FFI functions don't log.
 - **Standalone**: the background exe downloads and verifies the new exe with Node's crypto, stages it, and on click swaps itself (a running exe can be renamed), starts the new one and restarts Steam so the new button code loads.
 
 The private signing key lives outside the repo (`~/.download-all/update-signing-key.pem` on the machine that generated it) and in the `UPDATE_SIGNING_KEY` secret. Keep a backup: losing it means existing installs can't verify future updates, and they'd have to reinstall from the website after the key is replaced in `shared/updates.ts`.

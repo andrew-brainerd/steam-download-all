@@ -1,6 +1,5 @@
 local fs         = require("fs")
 local http       = require("http")
-local logger     = require("logger")
 local millennium = require("millennium")
 
 local PLUGIN_FILE = "dev.brainerd.download-all.star"
@@ -10,60 +9,32 @@ local function plugin_path()
     return millennium.steam_path() .. "/millennium/plugins/" .. PLUGIN_FILE
 end
 
-local function staged_path()
-    return plugin_path() .. ".new"
+local function from_hex(hex)
+    return (hex:gsub("%x%x", function(pair) return string.char(tonumber(pair, 16)) end))
 end
 
-local function get(url, timeout)
-    local response, err = http.get(url, { timeout = timeout, user_agent = USER_AGENT })
-    if not response or response.status ~= 200 then
-        logger:warn("Update request failed for " .. url .. ": " .. tostring(err or (response and response.status)))
-        return nil
-    end
+---@ffi
+---Fetch a text file (the release manifest or a base64-encoded plugin build).
+---@param url string
+---@return string|nil
+function fetch_text(url)
+    local response = http.get(url, { timeout = 60, user_agent = USER_AGENT })
+    if not response or response.status ~= 200 then return nil end
     return response.body
 end
 
-local function to_hex(bytes)
-    return (bytes:gsub(".", function(c) return string.format("%02x", c:byte()) end))
-end
-
 ---@ffi
----Fetch the release manifest text.
----@param url string
----@return string|nil
-function fetch_manifest(url)
-    return get(url, 15)
-end
-
----@ffi
----Download a new plugin build next to the current one and return its bytes as hex for verification.
----@param url string
----@return string|nil
-function stage_update(url)
-    local body = get(url, 60)
-    if not body then return nil end
-    local file = io.open(staged_path(), "wb")
-    if not file then
-        logger:error("Cannot write " .. staged_path())
-        return nil
-    end
-    file:write(body)
+---Replace the installed plugin with a verified build passed as hex.
+---@param hex string
+---@return boolean
+function install_update(hex)
+    if #hex == 0 or #hex % 2 ~= 0 or hex:find("[^%x]") then return false end
+    local staged = plugin_path() .. ".new"
+    local file = io.open(staged, "wb")
+    if not file then return false end
+    file:write(from_hex(hex))
     file:close()
-    return to_hex(body)
-end
-
----@ffi
----Replace the installed plugin with the verified staged build.
----@return boolean
-function apply_update()
-    if not fs.exists(staged_path()) then return false end
-    return fs.rename(staged_path(), plugin_path(), false) and true or false
-end
-
----@ffi
----Delete a staged build that failed verification.
----@return boolean
-function discard_update()
-    if fs.exists(staged_path()) then fs.remove(staged_path()) end
-    return true
+    if fs.rename(staged, plugin_path(), false) then return true end
+    fs.remove(staged)
+    return false
 end
