@@ -1,8 +1,14 @@
 import { definePlugin, DialogButton, Field, findClassModule, findModuleExport } from 'millennium';
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { configureDownloads, downloadAll, subscribePending } from '../../shared/downloads';
-import { BUTTON_STYLE, DownloadsClasses, isDownloadsClassModule, watchDownloadsHeader } from '../../shared/downloads-header';
+import { configureDownloads, downloadAll, downloadLabel, subscribePending, type Pending } from '../../shared/downloads';
+import {
+	BUTTON_STYLE,
+	DownloadsClasses,
+	ESM_DOWNLOADS_CLASSES,
+	isDownloadsClassModule,
+	watchDownloadsHeader,
+} from '../../shared/downloads-header';
 import type { UpdateFile } from '../../shared/updates';
 import { VERSION } from '../../shared/version';
 import { installUpdate, subscribeUpdate } from './updater';
@@ -14,20 +20,18 @@ const DownloadIcon = () => (
 );
 
 const DownloadAllButton = ({ classes }: { classes: DownloadsClasses }) => {
-	const [pending, setPending] = useState<number[]>([]);
+	const [pending, setPending] = useState<Pending>([]);
 
 	useEffect(() => subscribePending(setPending), []);
-
-	const count = pending.length;
 
 	return (
 		<DialogButton
 			className={classes.RemoveAllButton}
 			style={BUTTON_STYLE}
-			disabled={count === 0}
+			disabled={!pending?.length}
 			onClick={() => downloadAll()}
 		>
-			{count > 0 ? `Download All (${count})` : 'All Up to Date'}
+			{downloadLabel(pending)}
 		</DialogButton>
 	);
 };
@@ -73,7 +77,10 @@ const HeaderButtons = ({ classes }: { classes: DownloadsClasses }) => (
 export default definePlugin(() => {
 	configureDownloads(findModuleExport);
 	watchDownloadsHeader(
-		() => findClassModule(isDownloadsClassModule) as DownloadsClasses | undefined,
+		() => {
+			const found = findClassModule(isDownloadsClassModule) as DownloadsClasses | undefined;
+			return found ?? ((window as any).webpackChunksteamui ? undefined : ESM_DOWNLOADS_CLASSES);
+		},
 		(container, classes) => createRoot(container).render(<HeaderButtons classes={classes} />),
 	);
 

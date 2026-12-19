@@ -1,5 +1,5 @@
-import { configureDownloads, downloadAll, subscribePending } from '../../shared/downloads';
-import { BUTTON_STYLE, DownloadsClasses, isDownloadsClassModule, watchDownloadsHeader } from '../../shared/downloads-header';
+import { configureDownloads, downloadAll, downloadLabel, subscribePending } from '../../shared/downloads';
+import { BUTTON_STYLE, DownloadsClasses, ESM_DOWNLOADS_CLASSES, isDownloadsClassModule, watchDownloadsHeader } from '../../shared/downloads-header';
 
 declare global {
 	interface Window {
@@ -12,7 +12,10 @@ declare global {
 let webpackRequire: any;
 const moduleExports = new Map<string, any>();
 
+const usesWebpack = () => !!(window as any).webpackChunksteamui;
+
 function getModuleExports(): any[] {
+	if (!usesWebpack()) return [];
 	if (!webpackRequire) {
 		(window as any).webpackChunksteamui.push([[Symbol('download-all')], {}, (r: any) => (webpackRequire = r)]);
 	}
@@ -44,7 +47,7 @@ function findModuleExport(filter: (e: any) => boolean): any {
 }
 
 let classes: DownloadsClasses | undefined;
-const getClasses = () => (classes ??= findModuleExport(isDownloadsClassModule));
+const getClasses = () => (classes ??= usesWebpack() ? findModuleExport(isDownloadsClassModule) : ESM_DOWNLOADS_CLASSES);
 
 function mountUpdateButton(container: HTMLElement, cls: DownloadsClasses) {
 	const button = container.ownerDocument.createElement('button');
@@ -81,13 +84,13 @@ function mountButton(container: HTMLElement, cls: DownloadsClasses) {
 	let unsubscribe: (() => void) | undefined;
 	unsubscribe = subscribePending((pending) => {
 		if (!container.isConnected) return void unsubscribe?.();
-		button.disabled = pending.length === 0;
-		button.textContent = pending.length > 0 ? `Download All (${pending.length})` : 'All Up to Date';
+		button.disabled = !pending?.length;
+		button.textContent = downloadLabel(pending);
 	});
 }
 
 if (window.__downloadAll !== 'loaded') {
-	if ((window as any).g_PopupManager && (window as any).webpackChunksteamui) {
+	if ((window as any).g_PopupManager && (usesWebpack() || (window as any).downloadsStore)) {
 		configureDownloads(findModuleExport);
 		watchDownloadsHeader(getClasses, mountButton);
 		window.__downloadAll = 'loaded';

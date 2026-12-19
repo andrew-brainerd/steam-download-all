@@ -10,7 +10,7 @@ There are three versions, all built on the same core code:
 |---|---|---|---|
 | [Millennium plugin](#millennium-plugin-windows) | Windows | Downloads page header | [Millennium](https://steambrew.app) |
 | [Standalone](#standalone-windows-no-millennium) | Windows | Downloads page header | Nothing else (uses Steam's DevTools port) |
-| [Decky plugin](#decky-plugin-steam-deck--steamos) | Steam Deck / SteamOS | Quick Access Menu (`…`) | [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader) |
+| [Decky plugin](#decky-plugin-steam-deck--steamos) | Steam Deck / SteamOS | Quick Access Menu (`…`) | [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader) (4.0.0+ on Steam's ES-module client) |
 
 ## Install
 
@@ -59,8 +59,8 @@ Logs go to `%LOCALAPPDATA%\DownloadAll\download-all.log`. The exe isn't code-sig
 
 All three versions run inside Steam's own UI JavaScript context (`SharedJSContext`) and share the code in `shared/`:
 
-- **`shared/downloads.ts`** finds Steam's internal downloads store, the one behind the Downloads page. It does this by shape, through the loader's webpack module finder. It reads `ScheduledTransfers` and `UnqueuedTransfers`, and starts each one with `SteamClient.Downloads.ResumeAppUpdate(appid, clientId)`.
-- **`shared/downloads-header.ts`** watches Steam's main window and adds the button to the Downloads page header each time that page mounts.
+- **`shared/downloads.ts`** finds Steam's internal downloads store, the one behind the Downloads page. On Steam's ES-module client (stable since December 2026) it reads `window.downloadsStore`, because the store is no longer exported from its module. On older webpack clients it searches module exports by shape, through the loader's module finder. If neither works, the button says **Can't Read Downloads** instead of claiming everything is up to date. It reads `ScheduledTransfers` and `UnqueuedTransfers`, and starts each one with `SteamClient.Downloads.ResumeAppUpdate(appid, clientId)`.
+- **`shared/downloads-header.ts`** watches Steam's main window and adds the button to the Downloads page header each time that page mounts. The ES-module client inlines its hashed class names, so there is no class module to search; `ESM_DOWNLOADS_CLASSES` lists the current names for the standalone build, and for the Millennium plugin if Millennium can't supply them.
 
 A few things the published typings get wrong, found the hard way:
 
@@ -113,4 +113,4 @@ The private signing key lives outside the repo (`~/.download-all/update-signing-
 
 Requirements: Node 24+, pnpm 11. Deploying to a Deck needs `ssh` and `scp`, which Git for Windows includes.
 
-These are Steam's internal APIs, not a supported interface, so a Steam client update can break them. If the button stops appearing or stops working, the store lookup (`shared/downloads.ts`) and the class lookup (`isDownloadsClassModule`) are the first things to check.
+These are Steam's internal APIs, not a supported interface, so a Steam client update can break them. If the button stops appearing or stops working, the store lookup (`shared/downloads.ts`) and the class lookup (`isDownloadsClassModule`, `ESM_DOWNLOADS_CLASSES`) are the first things to check.

@@ -1,5 +1,7 @@
 export type ExportFinder = (filter: (e: any) => boolean) => any;
 
+export type Pending = number[] | null;
+
 type DownloadItem = { appid: number };
 
 type DownloadsStore = {
@@ -17,17 +19,24 @@ export function configureDownloads(finder: ExportFinder) {
 	findExport = finder;
 }
 
+const isDownloadsStore = (e: any): e is DownloadsStore =>
+	typeof e === 'object' &&
+	e !== null &&
+	'm_DownloadItems' in e &&
+	'ScheduledTransfers' in e &&
+	'UnqueuedTransfers' in e &&
+	typeof e.RegisterForDownloadItemsUpdate === 'function';
+
 function getStore(): DownloadsStore | undefined {
 	if (!findExport) throw new Error('[download-all] configureDownloads() was not called');
-	store ??= findExport(
-		(e: any) =>
-			typeof e === 'object' &&
-			e !== null &&
-			'm_DownloadItems' in e &&
-			'ScheduledTransfers' in e &&
-			typeof e.RegisterForDownloadItemsUpdate === 'function',
-	);
+	const global = (globalThis as any).downloadsStore;
+	store ??= isDownloadsStore(global) ? global : findExport(isDownloadsStore);
 	return store;
+}
+
+export function downloadLabel(pending: Pending): string {
+	if (!pending) return "Can't Read Downloads";
+	return pending.length > 0 ? `Download All (${pending.length})` : 'All Up to Date';
 }
 
 export function getPendingAppIds(): number[] {
@@ -40,11 +49,11 @@ export function getAppName(appid: number): string {
 	return (window as any).appStore?.GetAppOverviewByAppID?.(appid)?.display_name ?? `App ${appid}`;
 }
 
-export function subscribePending(listener: (pending: number[]) => void): () => void {
+export function subscribePending(listener: (pending: Pending) => void): () => void {
 	const s = getStore();
 	if (!s) {
 		console.error('[download-all] Steam downloads store not found');
-		listener([]);
+		listener(null);
 		return () => {};
 	}
 	console.log('[download-all] Found Steam downloads store; pending:', getPendingAppIds());

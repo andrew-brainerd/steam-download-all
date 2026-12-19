@@ -2,10 +2,10 @@ import { ButtonItem, findModuleExport, PanelSection, PanelSectionRow, staticClas
 import { definePlugin, toaster } from '@decky/api';
 import { useEffect, useState } from 'react';
 import { FaDownload } from 'react-icons/fa';
-import { configureDownloads, downloadAll, getAppName, subscribePending } from '../../shared/downloads';
+import { configureDownloads, downloadAll, downloadLabel, getAppName, subscribePending, type Pending } from '../../shared/downloads';
 
 function Content() {
-	const [pending, setPending] = useState<number[]>([]);
+	const [pending, setPending] = useState<Pending>([]);
 
 	useEffect(() => subscribePending(setPending), []);
 
@@ -17,11 +17,11 @@ function Content() {
 	return (
 		<PanelSection>
 			<PanelSectionRow>
-				<ButtonItem layout="below" disabled={pending.length === 0} onClick={onClick}>
-					{pending.length > 0 ? `Download All (${pending.length})` : 'All Up to Date'}
+				<ButtonItem layout="below" disabled={!pending?.length} onClick={onClick}>
+					{downloadLabel(pending)}
 				</ButtonItem>
 			</PanelSectionRow>
-			{pending.map((appid) => (
+			{pending?.map((appid) => (
 				<PanelSectionRow key={appid}>
 					<div style={{ fontSize: '12px', opacity: 0.8 }}>{getAppName(appid)}</div>
 				</PanelSectionRow>

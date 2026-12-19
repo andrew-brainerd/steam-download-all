@@ -11,6 +11,13 @@ export type DownloadsClasses = {
 export const isDownloadsClassModule = (m: any): boolean =>
 	!!m && typeof m === 'object' && 'DownloadsPage' in m && 'TopSection' in m && 'RemoveAllButton' in m;
 
+export const ESM_DOWNLOADS_CLASSES: DownloadsClasses = {
+	DownloadsPage: 'kBw3oxuz7a0-',
+	TopSection: '-XITyBpX2sc-',
+	RemoveAllButton: '_3L2aCcDqMvY-',
+	SettingsButton: 'fFQsNoHXews-',
+};
+
 export const BUTTON_STYLE = {
 	width: 'auto',
 	whiteSpace: 'nowrap',
